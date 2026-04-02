@@ -4,151 +4,110 @@ import java.awt.event.KeyEvent;
 import edu.princeton.cs.introcs.StdDraw;
 
 public class Game {
+	private double minVelocity = 0.005;
+	private double maxVelocity = 0.01;
+	private int ballCounts = 3;
+	private double radius = 0.025;
+	private int score = 0;
+	private int highestScore = 0;
+	private long lastScoreUpdateTime = System.currentTimeMillis();
+	private long lastDifficultyIncreaseTime = System.currentTimeMillis();
 
-	public static void main(String[] args) {
-		double lv = 0.005;
-		double uv = 0.01;
-		int b = 3;
-		double r = 0.025;
-		int s = 0;
-		int hs = 0;
-		double px = 0.5;
-		double py = 0.5;
-		double ps = 0.01;
-		double[] bx = new double[b];
-		double[] bY = new double[b];
-		double[] bxv = new double[b];
-		double[] bYv = new double[b];
-		
-		for(int i = 0; i < b; i++) {
-			bx[i] = Math.random();
-			bY[i] = Math.random();
-			bxv[i] = Math.random() * (uv - lv) + lv;
-			bYv[i] = Math.random() * (uv - lv) + lv;
+	private double PlayerSpeed = 0.01;
+	private Player player;
+	private Ball[] balls = new Ball[ballCounts];
+
+	public Game() {
+        this.player = new Player(0.5, 0.5, this.PlayerSpeed, this.radius);
+        for (int i = 0; i < ballCounts; i++) {
+			this.balls[i] = createRandomBall();
 		}
-		
-		StdDraw.enableDoubleBuffering();
-		
-		long st = System.currentTimeMillis();
-		long dt = System.currentTimeMillis();
-		
+        this.score = 0;
+        this.highestScore = 0;
+    }
+	
+	public void run() {
 		while (true) {
-			
 			StdDraw.clear();
-			boolean c = false;
-			for(int i = 0; i < b; i++) {
-				
+
+			for (int i = 0; i < balls.length; i++) {
+                balls[i].move();
+                balls[i].bounceWithWalls();
+
+                for (int j = 0; j < balls.length; j++) {
+                    if (i != j) {
+                        balls[i].bounceWithOtherBall(balls[j]);
+                    }
+                }
+            }
+
+			player.handleInput();
 			
-				bx[i] = bx[i] + bxv[i];
-				bY[i] = bY[i] + bYv[i];
-				if(bx[i] + r > 1 || bx[i] - r < 0) { 
-					bxv[i] = -bxv[i];
-				}
-				if(bY[i] + r > 1 || bY[i] - r < 0) { 
-					bYv[i] = -bYv[i];
-				}
-				for(int j = 0; j < b; j++) {
-					if(i != j) {
-						double d = Math.sqrt(Math.pow(bx[i] - bx[j], 2) + Math.pow(bY[i] - bY[j], 2));
-						if(d < 2 * r) {
-							bxv[i] = -bxv[i];
-							bYv[i] = -bYv[i];
-						}
-					}
-				}
-				
-				double d = Math.sqrt(Math.pow(bx[i] - px, 2) + Math.pow(bY[i] - py, 2));
-				if(d < 2 * r) {
-					c = true;
-				}
+			boolean collision = false;
+            for (int i = 0; i < balls.length; i++) {
+                if (balls[i].collidesWithPlayer(player)) {
+                    collision = true;
+                }
+            }
+			if (collision) {
+				resetGame();
 			}
 			
-			if(c) {
-				b = 3;
-				for(int i = 0; i < b; i++) {
-					bx[i] = Math.random();
-					bY[i] = Math.random();
-					bxv[i] = Math.random() * (uv - lv) + lv;
-					bYv[i] = Math.random() * (uv - lv) + lv;
-					s = 0;
-					st = System.currentTimeMillis();
-					dt = System.currentTimeMillis();
-					px = 0.5;
-					py = 0.5;
-				}
-				
-				
-			}
-			
-			if(StdDraw.isKeyPressed(KeyEvent.VK_W)) {
-				py = py + ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_S)) {
-				py = py - ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_A)) {
-				px = px - ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_D)) {
-				px = px + ps;
-			}
-			
-			if(px > 1) {
-				px = 1;
-			}
-			if(px < 0) {
-				px = 0;
-			}
-			if(py > 1) {
-				py = 1;
-			}
-			if(py < 0) {
-				py = 0;
-			}
 			
 			long now = System.currentTimeMillis();
-			if(now > st + 1000) {
-				s++;
-				if(s > hs) {
-					hs = s;
+			if(now > this.lastScoreUpdateTime + 1000) {
+				this.score++;
+				if(this.score > this.highestScore) {
+					this.highestScore = this.score;
 				}
-				st = now;
+				this.lastScoreUpdateTime = now;
 			}
 			
-			if(now > dt + 10000) {
-				b++;
-				double[] ballXnew = new double[b];
-				double[] ballYnew = new double[b];
-				double[] ballXVnew = new double[b];
-				double[] ballYVnew = new double[b];
-				for(int i = 0; i < b - 1; i++) {
-					ballXnew[i] = bx[i];
-					ballYnew[i] = bY[i];
-					ballXVnew[i] = bxv[i];
-					ballYVnew[i] = bYv[i];
-				}
-				ballXnew[b-1] = Math.random();
-				ballYnew[b-1] = Math.random();
-				ballXVnew[b-1] = Math.random() * (uv - lv) + lv;
-				ballYVnew[b-1] = Math.random() * (uv - lv) + lv;
-				bx = ballXnew;
-				bY = ballYnew;
-				bxv = ballXVnew;
-				bYv = ballYVnew;
-				dt = now;
+			if(now > this.lastDifficultyIncreaseTime + 10000) {
+				addBall();
+				this.lastDifficultyIncreaseTime = now;
 			}
-			StdDraw.setPenColor(Color.red);
-			for(int i = 0; i < b; i++) {
-				StdDraw.filledCircle(bx[i], bY[i], r);
-			}
-			
-			StdDraw.setPenColor(Color.black);
-			StdDraw.filledCircle(px, py, r);
-			StdDraw.text(0.5, 0.1, "Score: " + s + " High Score: " + hs);
+
+			for (int i = 0; i < balls.length; i++) {
+                balls[i].draw();
+            }
+			player.draw();
+
+			StdDraw.text(0.5, 0.1, "Score: " + score + " High Score: " + highestScore);
 			
 			StdDraw.show();
 			StdDraw.pause(10);
 			
 		}
+	}
+
+	private void resetGame() {
+        balls = new Ball[this.ballCounts];
+        for (int i = 0; i < balls.length; i++) {
+            balls[i] = createRandomBall();
+        }
+        player.resetPosition();
+        score = 0;
+        this.lastScoreUpdateTime = System.currentTimeMillis();
+        this.lastDifficultyIncreaseTime = System.currentTimeMillis();
+    }
+
+	private void addBall() {
+        Ball[] newBalls = new Ball[balls.length + 1];
+        for (int i = 0; i < balls.length; i++) {
+            newBalls[i] = balls[i];
+        }
+        newBalls[newBalls.length - 1] = createRandomBall();
+        this.balls = newBalls;
+    }
+
+	private Ball createRandomBall() {
+		return new Ball(Math.random(), Math.random(), Math.random() * (maxVelocity - minVelocity) + minVelocity, Math.random() * (maxVelocity - minVelocity) + minVelocity, this.radius);
+	}
+
+	public static void main(String[] args) {
+		StdDraw.enableDoubleBuffering();
+		Game game = new Game();
+		game.run();
 	}
 }
